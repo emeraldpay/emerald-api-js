@@ -88,6 +88,22 @@ describe('alwaysResubscribe', () => {
 
     expect(streams.length).toBe(1);
   });
+
+  test('does not report an error when cancelled while waiting to subscribe again', () => {
+    const { call, streams } = fakeCall();
+    const error = jest.fn();
+
+    // with a single retry, the end uses it up, so the next attempt would give up with an error
+    const subscription = alwaysResubscribe(readyChannel, call, 'request', 1).onError(error);
+
+    streams[0].emitClosed();
+    subscription.cancel();
+
+    jest.advanceTimersByTime(RESUBSCRIBE_DELAY * 3);
+
+    expect(streams.length).toBe(1);
+    expect(error).not.toHaveBeenCalled();
+  });
 });
 
 describe('alwaysRetry', () => {

@@ -144,7 +144,8 @@ export class AlwaysRepeat implements ContinueCheck {
   }
 
   get failed(): boolean {
-    return this.counter >= this.retries;
+    // a cancelled call isn't failed, even with no retries left, so a pending reconnect doesn't terminate it with an error
+    return !this.closed && this.counter >= this.retries;
   }
 
   shouldContinue(): boolean {
