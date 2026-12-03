@@ -102,7 +102,7 @@ describe('BlockchainClient', () => {
           payload: ['0x1', false],
         },
         {
-          id: 1,
+          id: 2,
           method: 'eth_gasPrice',
           payload: [],
         },

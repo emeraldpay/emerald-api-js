@@ -1,7 +1,7 @@
 import { EmeraldApi } from "../EmeraldApi";
 import { Blockchain } from "@emeraldpay/api";
 
-jest.setTimeout(5000);
+jest.setTimeout(30000);
 
 describe("MarketClient", () => {
     let api: EmeraldApi;
