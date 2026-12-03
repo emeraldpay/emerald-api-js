@@ -371,10 +371,11 @@ export interface ProjectBilling {
    */
   currency: string;
   /**
-   * The most the project may spend in a UTC day, in USD at list price, before it's disabled until the day ends.
+   * The most the project may spend in a UTC day, in the project's `currency` at list price, before it's disabled until
+   * the day ends.
    * Not set means no budget.
    */
-  dailyBudgetUsd?: number;
+  dailyBudget?: number;
 }
 
 /**
@@ -799,8 +800,8 @@ export class ConvertSierra {
         currency: response.getCurrency(),
       };
       // an `optional` field, so zero is a valid budget, and only an absent one means no budget
-      if (response.hasDailyBudgetUsd()) {
-        result.dailyBudgetUsd = response.getDailyBudgetUsd();
+      if (response.hasDailyBudget()) {
+        result.dailyBudget = response.getDailyBudget();
       }
       return result;
     };

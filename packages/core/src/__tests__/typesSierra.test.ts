@@ -497,9 +497,9 @@ describe("projectBilling", () => {
             .setOrgId(orgId)
             .setProjectId(projectId)
             .setCurrency("USD")
-            .setDailyBudgetUsd(25.5);
+            .setDailyBudget(25.5);
 
-        expect(converter.projectBilling()(response).dailyBudgetUsd).toBe(25.5);
+        expect(converter.projectBilling()(response).dailyBudget).toBe(25.5);
     });
 
     test("zero budget is a budget", () => {
@@ -507,9 +507,9 @@ describe("projectBilling", () => {
             .setOrgId(orgId)
             .setProjectId(projectId)
             .setCurrency("USD")
-            .setDailyBudgetUsd(0);
+            .setDailyBudget(0);
 
-        expect(converter.projectBilling()(response)).toHaveProperty("dailyBudgetUsd", 0);
+        expect(converter.projectBilling()(response)).toHaveProperty("dailyBudget", 0);
     });
 });
 
