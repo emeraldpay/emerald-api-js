@@ -4,6 +4,7 @@ export {
   ConnectionStatus,
   ConnectivityState,
   StateListener,
+  alwaysResubscribe,
   alwaysRetry,
   asStateListener,
   asStatus,
@@ -21,7 +22,7 @@ export {
   publishListToPromise,
   publishToPromise,
 } from './Publisher';
-export { AlwaysRepeat, ContinueCheck, OnceSuccess, Retry } from './Retry';
+export { AlwaysRepeat, AlwaysResubscribe, ContinueCheck, OnceSuccess, Retry } from './Retry';
 export * as address from './typesAddress';
 export {
   isSecretToken,
@@ -93,6 +94,7 @@ export {
   GetRateSeriesRequest, GetRateSeriesResponse,
   Pair,
   Rate, RateAt,
+  SubscribeRateRequest,
   TestCurrency,
 } from './typesMarket';
 export * as market from './typesMarket';

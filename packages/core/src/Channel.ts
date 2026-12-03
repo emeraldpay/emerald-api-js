@@ -1,4 +1,4 @@
-import { AlwaysRepeat, Executor, OnceSuccess, Publisher, RemoteCall, Retry } from './index';
+import { AlwaysRepeat, AlwaysResubscribe, Executor, OnceSuccess, Publisher, RemoteCall, Retry } from './index';
 
 export enum ConnectionStatus {
   PENDING,
@@ -38,6 +38,25 @@ export function isChannel(channel: unknown): channel is Channel {
 
 export function alwaysRetry<T, R>(channel: Channel, call: RemoteCall<R, T>, request: R, retries: number): Publisher<T> {
   const reconnect = new AlwaysRepeat(retries);
+  const executor = new Executor(call, reconnect, request);
+  const retry = new Retry(channel, executor, reconnect);
+
+  retry.callWhenReady();
+
+  return executor;
+}
+
+/**
+ * Like `alwaysRetry`, and also subscribes again when the server ends the stream normally,
+ * so the subscription keeps going until it's cancelled or runs out of retries.
+ */
+export function alwaysResubscribe<T, R>(
+  channel: Channel,
+  call: RemoteCall<R, T>,
+  request: R,
+  retries: number,
+): Publisher<T> {
+  const reconnect = new AlwaysResubscribe(retries);
   const executor = new Executor(call, reconnect, request);
   const retry = new Retry(channel, executor, reconnect);
 

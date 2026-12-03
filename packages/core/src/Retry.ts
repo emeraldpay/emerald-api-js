@@ -3,6 +3,11 @@ import { MethodExecutor, isMethodExecutor } from './Executor';
 
 export interface ContinueCheck {
   failed?: boolean;
+  /**
+   * When `true`, a stream the server ends normally is subscribed again, as long as `shouldContinue()` allows it.
+   * Otherwise a normal end closes the call.
+   */
+  resubscribeOnEnd?: boolean;
   shouldContinue(): boolean;
   onConnected?(): void;
   onSuccess?(): void;
@@ -157,6 +162,14 @@ export class AlwaysRepeat implements ContinueCheck {
   onSuccess(): void {
     this.counter = 0;
   }
+}
+
+/**
+ * Like `AlwaysRepeat`, and also subscribes again when the server ends the stream normally.
+ * For subscriptions that are expected to run until cancelled.
+ */
+export class AlwaysResubscribe extends AlwaysRepeat {
+  readonly resubscribeOnEnd = true;
 }
 
 export class OnceSuccess extends AlwaysRepeat {

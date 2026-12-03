@@ -71,6 +71,8 @@ export const classFactory: MessageFactory = (id: string) => {
       return new market_pb.GetRatesRequest();
     case 'market_pb.GetRateSeriesRequest':
       return new market_pb.GetRateSeriesRequest();
+    case 'market_pb.SubscribeRateRequest':
+      return new market_pb.SubscribeRateRequest();
     case 'market_pb.Pair':
       return new market_pb.Pair();
     case 'common_pb.BlockRef':
