@@ -1,4 +1,5 @@
 import {EmeraldApi} from "../EmeraldApi";
+import {WRONG_ORG, TEST_ORG} from "./commons";
 
 jest.setTimeout(35000);
 
@@ -14,7 +15,7 @@ describe("SierraProjectClient", () => {
 
     try {
       await client.createProject({
-        orgId: "cafe0000-0000-4000-a000-000000000000",
+        orgId: WRONG_ORG,
         name: "Test Project",
         description: "Project for using in tests",
       })
@@ -24,21 +25,37 @@ describe("SierraProjectClient", () => {
     }
   });
 
-  test('listProjects',  (done) => {
+  test('listProjects on wrong org',  (done) => {
     const client = api.sierraProject();
 
     const call = client.listProjects({
-      orgId: "cafe0000-0000-4000-a000-000000000000",
+      orgId: WRONG_ORG,
     })
     call
       .onData((data) => {
         console.log("listProjects", data);
-        done();
+        done(new Error(("Listed unknown org")));
       })
       .onError((error) => {
-        console.log("cancel: ", error.message);
-        done(error);
+        expect((error as { code?: number }).code).toEqual(7); // 7: PERMISSION_DENIED
+        done();
       })
+  });
+
+  test('listProjects',  (done) => {
+    const client = api.sierraProject();
+
+    const call = client.listProjects({
+      orgId: TEST_ORG,
+    })
+    call
+        .onData((data) => {
+          console.log("listProjects", data);
+          done();
+        })
+        .onError((error) => {
+          done(error);
+        })
   });
 
 });

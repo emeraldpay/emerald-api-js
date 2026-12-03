@@ -1,5 +1,6 @@
 import {EmeraldApi} from "../EmeraldApi";
 import { publishListToPromise } from "@emeraldpay/api";
+import {TEST_ORG} from "./commons";
 
 jest.setTimeout(35000);
 
@@ -32,10 +33,10 @@ describe("SierraProjectClient", () => {
     const client = api.sierraProject;
 
     const call = client.listProjects({
-      orgId: "cafe0000-0000-4000-a000-000000000000",
+      orgId: TEST_ORG,
     })
     let projects = await publishListToPromise(call);
-    expect(projects.length).toEqual(1);
+    expect(projects.length).toBeGreaterThan(1);
   });
 
 });

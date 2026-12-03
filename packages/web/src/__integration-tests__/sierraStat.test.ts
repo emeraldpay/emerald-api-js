@@ -1,4 +1,5 @@
 import {EmeraldApi} from "../EmeraldApi";
+import {TEST_ORG} from "./commons";
 
 jest.setTimeout(35000);
 
@@ -13,7 +14,7 @@ describe("SierraStatClient", () => {
     const client = api.sierraStat;
 
     const call = client.getRequestCount({
-      orgId: "cafe0000-0000-4000-a000-000000000000",
+      orgId: TEST_ORG,
     })
     call
       .onData((data) => {
@@ -36,7 +37,7 @@ describe("SierraStatClient", () => {
     const client = api.sierraStat;
 
     const call = client.getTokenStat({
-      orgId: "cafe0000-0000-4000-a000-000000000000",
+      orgId: TEST_ORG,
     })
     call
       .onData((data) => {
@@ -59,7 +60,7 @@ describe("SierraStatClient", () => {
     const client = api.sierraStat;
 
     const call = client.subscribeLogs({
-      orgId: "cafe0000-0000-4000-a000-000000000000",
+      orgId: TEST_ORG,
     })
     call
       .onData((data) => {
