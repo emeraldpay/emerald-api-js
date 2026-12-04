@@ -1,4 +1,4 @@
-import { AlwaysRepeat, AlwaysResubscribe, Executor, OnceSuccess, Publisher, RemoteCall, Retry } from './index';
+import { AlwaysRepeat, Executor, OnceSuccess, Publisher, RemoteCall, Retry } from './index';
 
 export enum ConnectionStatus {
   PENDING,
@@ -56,7 +56,7 @@ export function alwaysResubscribe<T, R>(
   request: R,
   retries: number,
 ): Publisher<T> {
-  const reconnect = new AlwaysResubscribe(retries);
+  const reconnect = new AlwaysRepeat(retries, true);
   const executor = new Executor(call, reconnect, request);
   const retry = new Retry(channel, executor, reconnect);
 

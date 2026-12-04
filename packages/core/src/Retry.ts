@@ -135,12 +135,19 @@ export class Retry {
 export class AlwaysRepeat implements ContinueCheck {
   readonly retries: number;
 
+  /**
+   * Subscribe again when the server ends the stream normally, for subscriptions that are expected to run until
+   * cancelled. Off by default: a normal end closes the call.
+   */
+  readonly resubscribeOnEnd: boolean;
+
   counter = 0;
 
   closed = false;
 
-  constructor(retries: number) {
+  constructor(retries: number, resubscribeOnEnd = false) {
     this.retries = retries;
+    this.resubscribeOnEnd = resubscribeOnEnd;
   }
 
   get failed(): boolean {
@@ -163,14 +170,6 @@ export class AlwaysRepeat implements ContinueCheck {
   onSuccess(): void {
     this.counter = 0;
   }
-}
-
-/**
- * Like `AlwaysRepeat`, and also subscribes again when the server ends the stream normally.
- * For subscriptions that are expected to run until cancelled.
- */
-export class AlwaysResubscribe extends AlwaysRepeat {
-  readonly resubscribeOnEnd = true;
 }
 
 export class OnceSuccess extends AlwaysRepeat {

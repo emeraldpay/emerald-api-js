@@ -22,7 +22,7 @@ export {
   publishListToPromise,
   publishToPromise,
 } from './Publisher';
-export { AlwaysRepeat, AlwaysResubscribe, ContinueCheck, OnceSuccess, Retry } from './Retry';
+export { AlwaysRepeat, ContinueCheck, OnceSuccess, Retry } from './Retry';
 export * as address from './typesAddress';
 export {
   isSecretToken,
