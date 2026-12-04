@@ -3,11 +3,15 @@ import {
   ConvertMarket,
   GetRatesRequest,
   GetRatesResponse,
+  Publisher,
+  Rate,
+  SubscribeRateRequest,
+  alwaysResubscribe,
   publishToPromise,
   readOnce,
 } from '@emeraldpay/api';
 import { ChannelCredentials } from '@grpc/grpc-js';
-import { NativeChannel, callSingle } from '../channel';
+import { NativeChannel, callSingle, callStream } from '../channel';
 import { MarketClient as ProtoMarketClient } from '../generated/market_grpc_pb';
 import { classFactory } from './Factory';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -40,5 +44,19 @@ export class MarketClient {
 
     const call = callSingle(this.client.getRates.bind(this.client), mapper);
     return publishToPromise(readOnce(this.channel, call, ratesRequest, this.retries));
+  }
+
+  /**
+   * Subscribe to the rate of a currency pair.
+   * The server sends the current rate first, and then its updates as they are aggregated.
+   * The subscription is restored if the connection is lost or the server ends the stream, until it's cancelled.
+   * Each restore starts with the current rate again, so the same rate (with the same timestamp) may come twice.
+   */
+  public subscribeRate(request: SubscribeRateRequest): Publisher<Rate> {
+    const protoRequest = this.convert.subscribeRateRequest(request);
+    const mapper = this.convert.rate();
+
+    const call = callStream(this.client.subscribeRate.bind(this.client), mapper);
+    return alwaysResubscribe(this.channel, call, protoRequest, this.retries);
   }
 }

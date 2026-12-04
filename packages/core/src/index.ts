@@ -4,6 +4,7 @@ export {
   ConnectionStatus,
   ConnectivityState,
   StateListener,
+  alwaysResubscribe,
   alwaysRetry,
   asStateListener,
   asStatus,
@@ -93,6 +94,7 @@ export {
   GetRateSeriesRequest, GetRateSeriesResponse,
   Pair,
   Rate, RateAt,
+  SubscribeRateRequest,
   TestCurrency,
 } from './typesMarket';
 export * as market from './typesMarket';

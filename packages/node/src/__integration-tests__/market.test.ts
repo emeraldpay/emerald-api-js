@@ -70,4 +70,26 @@ describe('MarketClient', () => {
     expect(parseFloat(act[0].rate)).toBeGreaterThan(0.5);
     expect(parseFloat(act[0].rate)).toBeLessThan(1.5);
   });
+
+  test('Subscribe to ETH rate', (done) => {
+    const client = api.market();
+
+    const call = client.subscribeRate({ pair: { base: 'ETH', target: 'USD' } });
+
+    call
+      .onData((rate) => {
+        expect(rate.base).toBe('ETH');
+        expect(rate.target).toBe('USD');
+        expect(parseFloat(rate.rate)).toBeGreaterThan(50);
+
+        call.cancel();
+
+        done();
+      })
+      .onError((error) => {
+        call.cancel();
+
+        done(error);
+      });
+  });
 });

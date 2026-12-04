@@ -46,6 +46,25 @@ export function alwaysRetry<T, R>(channel: Channel, call: RemoteCall<R, T>, requ
   return executor;
 }
 
+/**
+ * Like `alwaysRetry`, and also subscribes again when the server ends the stream normally,
+ * so the subscription keeps going until it's cancelled or runs out of retries.
+ */
+export function alwaysResubscribe<T, R>(
+  channel: Channel,
+  call: RemoteCall<R, T>,
+  request: R,
+  retries: number,
+): Publisher<T> {
+  const reconnect = new AlwaysRepeat(retries, true);
+  const executor = new Executor(call, reconnect, request);
+  const retry = new Retry(channel, executor, reconnect);
+
+  retry.callWhenReady();
+
+  return executor;
+}
+
 export function readOnce<T, R>(channel: Channel, call: RemoteCall<R, T>, request: R, retries: number): Publisher<T> {
   const once = new OnceSuccess(retries);
   const executor = new Executor(call, once, request);

@@ -114,3 +114,62 @@ describe("rateSeriesResponse", () => {
         expect(() => converter.rateSeriesResponse()(response)).toThrow("Invalid response: no pair");
     });
 });
+
+describe("subscribeRateRequest", () => {
+
+    const factory: MessageFactory = (id: string) => {
+        switch (id) {
+            case "market_pb.SubscribeRateRequest":
+                return new market_pb.SubscribeRateRequest();
+            case "market_pb.Pair":
+                return new market_pb.Pair();
+            default:
+                throw Error(`Unsupported type ${id}`)
+        }
+    }
+    const converter = new ConvertMarket(factory)
+
+    test("converts", () => {
+        const act = converter.subscribeRateRequest({pair: {base: "ETH", target: "USD"}});
+
+        expect(act.getPair()?.getBase()).toBe("ETH");
+        expect(act.getPair()?.getTarget()).toBe("USD");
+    });
+});
+
+describe("rate", () => {
+
+    const factory: MessageFactory = (id: string) => {
+        throw Error(`Unsupported type ${id}`)
+    }
+    const converter = new ConvertMarket(factory)
+
+    test("converts with timestamp", () => {
+        const rate = new market_pb.Rate()
+            .setBase("ETH")
+            .setTarget("USD")
+            .setRate("3000.50")
+            .setTimestamp(1700000000000);
+
+        expect(converter.rate()(rate)).toEqual({
+            base: "ETH",
+            target: "USD",
+            rate: "3000.50",
+            timestamp: new Date(1700000000000),
+        });
+    });
+
+    test("converts without timestamp", () => {
+        const rate = new market_pb.Rate()
+            .setBase("ETH")
+            .setTarget("USD")
+            .setRate("3000.50");
+
+        expect(converter.rate()(rate)).toEqual({
+            base: "ETH",
+            target: "USD",
+            rate: "3000.50",
+            timestamp: undefined,
+        });
+    });
+});
