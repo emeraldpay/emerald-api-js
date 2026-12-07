@@ -125,6 +125,15 @@ export type GetRateSeriesRequest = {
 }
 
 /**
+ * Subscribe to the rate of a currency pair. The server sends the current rate first, and then its updates as they are aggregated.
+ * When the subscription is restored after a lost connection, it starts with the current rate again, so the same rate
+ * (with the same timestamp) may come twice.
+ */
+export type SubscribeRateRequest = {
+  pair: Pair;
+};
+
+/**
  * Currency pair with the exchange rate.
  */
 export type Rate = {
@@ -263,23 +272,33 @@ export class ConvertMarket {
    * Convert Protobuf message to TypeScript type
    */
   public ratesResponse(): DataMapper<market_pb.GetRatesResponse, GetRatesResponse> {
-    return (value) => {
-      const rates: Rate[] = value.getRatesList().map((rate) => {
-        let pair: Pair = this.pairResponse(rate);
-        let timestamp: Date | undefined = undefined;
-        if (rate.getTimestamp() > 0) {
-          timestamp = new Date(rate.getTimestamp());
-        }
-        return {
-          base: pair.base,
-          target: pair.target,
-          rate: rate.getRate(),
-          timestamp: timestamp,
-        }
-      });
+    const mapRate = this.rate();
+    return (value) => value.getRatesList().map(mapRate);
+  }
 
-      return rates;
+  /**
+   * Convert a single Rate Protobuf message to TypeScript type
+   */
+  public rate(): DataMapper<market_pb.Rate, Rate> {
+    return (rate) => {
+      const pair: Pair = this.pairResponse(rate);
+      let timestamp: Date | undefined = undefined;
+      if (rate.getTimestamp() > 0) {
+        timestamp = new Date(rate.getTimestamp());
+      }
+      return {
+        base: pair.base,
+        target: pair.target,
+        rate: rate.getRate(),
+        timestamp: timestamp,
+      };
     };
+  }
+
+  public subscribeRateRequest(request: SubscribeRateRequest): market_pb.SubscribeRateRequest {
+    const req: market_pb.SubscribeRateRequest = this.factory('market_pb.SubscribeRateRequest');
+    req.setPair(this.pair(request.pair));
+    return req;
   }
 
   public rateSeriesRequest(request: GetRateSeriesRequest): market_pb.GetRateSeriesRequest {

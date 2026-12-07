@@ -93,6 +93,7 @@ export {
   GetRateSeriesRequest, GetRateSeriesResponse,
   Pair,
   Rate, RateAt,
+  SubscribeRateRequest,
   TestCurrency,
 } from './typesMarket';
 export * as market from './typesMarket';

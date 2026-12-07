@@ -1,5 +1,5 @@
-import { ConvertMarket, publishToPromise, readOnce, market } from "@emeraldpay/api";
-import { callPromise, WebChannel } from "../channel";
+import { alwaysRetry, ConvertMarket, Publisher, publishToPromise, readOnce, market } from "@emeraldpay/api";
+import { callPromise, callStream, WebChannel } from "../channel";
 import * as market_rpc from '../generated/MarketServiceClientPb';
 import { classFactory } from "./Factory";
 import {CredentialsContext} from "../credentials";
@@ -33,5 +33,18 @@ export class MarketClient {
         return publishToPromise(readOnce(this.channel, call, req, this.retries));
     }
 
+    /**
+     * Subscribe to the rate of a currency pair.
+     * The server sends the current rate first, and then its updates as they are aggregated.
+     * The subscription is restored if the connection is lost.
+     * A restore starts with the current rate again, so the same rate (with the same timestamp) may come twice.
+     */
+    public subscribeRate(request: market.SubscribeRateRequest): Publisher<market.Rate> {
+        const req = this.convert.subscribeRateRequest(request);
+        const mapper = this.convert.rate();
+
+        const call = callStream(this.client.subscribeRate.bind(this.client), mapper);
+        return alwaysRetry(this.channel, call, req, this.retries);
+    }
 
 }
