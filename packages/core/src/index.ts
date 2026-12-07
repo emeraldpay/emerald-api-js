@@ -4,7 +4,6 @@ export {
   ConnectionStatus,
   ConnectivityState,
   StateListener,
-  alwaysResubscribe,
   alwaysRetry,
   asStateListener,
   asStatus,

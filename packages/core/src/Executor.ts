@@ -111,19 +111,6 @@ export class Executor<T, R> extends ManagedPublisher<R> implements MethodExecuto
         }
       })
       .finally(() => {
-        if (!this.reconnecting && this.checker.resubscribeOnEnd === true && this.checker.shouldContinue()) {
-          // counted as a failure, so a stream that keeps ending without data stops after the allowed retries
-          this.checker.onFail?.();
-
-          this.logger?.warn(`gRPC stream ${callId} ended by the server. Subscribing again...`);
-
-          this.reconnect();
-
-          setTimeout(reconnect.bind(this), 100);
-
-          return;
-        }
-
         if (!this.reconnecting) {
           this.logger?.log(`gRPC request ${callId} closed`);
 

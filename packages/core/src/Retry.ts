@@ -3,11 +3,6 @@ import { MethodExecutor, isMethodExecutor } from './Executor';
 
 export interface ContinueCheck {
   failed?: boolean;
-  /**
-   * When `true`, a stream the server ends normally is subscribed again, as long as `shouldContinue()` allows it.
-   * Otherwise a normal end closes the call.
-   */
-  resubscribeOnEnd?: boolean;
   shouldContinue(): boolean;
   onConnected?(): void;
   onSuccess?(): void;
@@ -135,24 +130,16 @@ export class Retry {
 export class AlwaysRepeat implements ContinueCheck {
   readonly retries: number;
 
-  /**
-   * Subscribe again when the server ends the stream normally, for subscriptions that are expected to run until
-   * cancelled. Off by default: a normal end closes the call.
-   */
-  readonly resubscribeOnEnd: boolean;
-
   counter = 0;
 
   closed = false;
 
-  constructor(retries: number, resubscribeOnEnd = false) {
+  constructor(retries: number) {
     this.retries = retries;
-    this.resubscribeOnEnd = resubscribeOnEnd;
   }
 
   get failed(): boolean {
-    // a cancelled call isn't failed, even with no retries left, so a pending reconnect doesn't terminate it with an error
-    return !this.closed && this.counter >= this.retries;
+    return this.counter >= this.retries;
   }
 
   shouldContinue(): boolean {

@@ -6,7 +6,7 @@ import {
   Publisher,
   Rate,
   SubscribeRateRequest,
-  alwaysResubscribe,
+  alwaysRetry,
   publishToPromise,
   readOnce,
 } from '@emeraldpay/api';
@@ -49,14 +49,14 @@ export class MarketClient {
   /**
    * Subscribe to the rate of a currency pair.
    * The server sends the current rate first, and then its updates as they are aggregated.
-   * The subscription is restored if the connection is lost or the server ends the stream, until it's cancelled.
-   * Each restore starts with the current rate again, so the same rate (with the same timestamp) may come twice.
+   * The subscription is restored if the connection is lost.
+   * A restore starts with the current rate again, so the same rate (with the same timestamp) may come twice.
    */
   public subscribeRate(request: SubscribeRateRequest): Publisher<Rate> {
     const protoRequest = this.convert.subscribeRateRequest(request);
     const mapper = this.convert.rate();
 
     const call = callStream(this.client.subscribeRate.bind(this.client), mapper);
-    return alwaysResubscribe(this.channel, call, protoRequest, this.retries);
+    return alwaysRetry(this.channel, call, protoRequest, this.retries);
   }
 }
