@@ -1,6 +1,7 @@
 import {
   ConnectionListener,
   ConvertMarket,
+  GetRateRequest,
   GetRatesRequest,
   GetRatesResponse,
   Publisher,
@@ -38,6 +39,21 @@ export class MarketClient {
     this.channel.setListener(listener);
   }
 
+  /**
+   * Get the rate of a single pair, either the latest or at the specified moment (timestamp or block).
+   * Fails with NOT_FOUND when the pair or its rate is not available.
+   */
+  public getRate(request: GetRateRequest): Promise<Rate> {
+    const rateRequest = this.convert.rateRequest(request);
+    const mapper = this.convert.rate();
+
+    const call = callSingle(this.client.getRate.bind(this.client), mapper);
+    return publishToPromise(readOnce(this.channel, call, rateRequest, this.retries));
+  }
+
+  /**
+   * @deprecated use `getRate`, as GetRates omits pairs without a rate from the response instead of an error
+   */
   public getRates(request: GetRatesRequest): Promise<GetRatesResponse> {
     const ratesRequest = this.convert.ratesRequest(request);
     const mapper = this.convert.ratesResponse();

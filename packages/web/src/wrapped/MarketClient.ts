@@ -17,6 +17,21 @@ export class MarketClient {
         this.retries = retries;
     }
 
+    /**
+     * Get the rate of a single pair, either the latest or at the specified moment (timestamp or block).
+     * Fails with NOT_FOUND when the pair or its rate is not available.
+     */
+    public getRate(request: market.GetRateRequest): Promise<market.Rate> {
+        const req = this.convert.rateRequest(request);
+        const mapper = this.convert.rate();
+
+        const call = callPromise(this.client.getRate.bind(this.client), mapper);
+        return publishToPromise(readOnce(this.channel, call, req, this.retries));
+    }
+
+    /**
+     * @deprecated use `getRate`, as GetRates omits pairs without a rate from the response instead of an error
+     */
     public getRates(request: market.GetRatesRequest): Promise<market.GetRatesResponse> {
         const req = this.convert.ratesRequest(request);
         const mapper = this.convert.ratesResponse();

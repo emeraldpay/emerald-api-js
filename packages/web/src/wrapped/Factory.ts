@@ -67,6 +67,8 @@ export const classFactory: MessageFactory = (id: string) => {
     case 'blockchain_pb.TxStatusRequest':
       return new blockchain_pb.TxStatusRequest();
       // Market
+    case 'market_pb.GetRateRequest':
+      return new market_pb.GetRateRequest();
     case 'market_pb.GetRatesRequest':
       return new market_pb.GetRatesRequest();
     case 'market_pb.GetRateSeriesRequest':
