@@ -37,7 +37,31 @@ export type Pair = {
 };
 
 /**
+ * Request the rate of a single pair. Without `timestamp` or `block` it requests the latest available rate.
+ * Note, the rates are averaged from multiple exchanges and there is always a slight delay to fetch the trades.
+ * Because of that, when requesting the latest rate, it may fluctuate a little between the requests.
+ *
+ * The server responds with NOT_FOUND when the pair or its rate is not available.
+ */
+export type GetRateRequest = {
+  pair: Pair;
+} | {
+  pair: Pair;
+  /**
+   * Request the rate at the specified moment.
+   */
+  timestamp: number | Date;
+} | {
+  pair: Pair;
+  /**
+   * Request the rate at the moment of the specified block.
+   */
+  block: BlockRefAtHeight | BlockRefAtHash;
+};
+
+/**
  * Request the rate at specified moment.
+ * @deprecated use GetRateRequest with `getRate`
  */
 export type GetRatesRequestAt = {
   /**
@@ -52,6 +76,7 @@ export type GetRatesRequestAt = {
 
 /**
  * Request the rate at the moment of the specified block.
+ * @deprecated use GetRateRequest with `getRate`
  */
 export type GetRatesRequestByBlock = {
   /**
@@ -96,11 +121,13 @@ export type BlockRefAtHash = {
  * Request the latest available rate.
  * Note, there rates are averaged from multiple exchanges and it always a slight delay to fetch the trades.
  * Because of that, when requesting the latest rate, it may fluctuate a little between the requests.
+ * @deprecated use GetRateRequest with `getRate`
  */
 export type GetRatesRequestLatest = Pair[] | { pairs: Pair[] }
 
 /**
  * Request the rates. It can be either the latest available rates, or the rates at the specified moment (timestamp or block).
+ * @deprecated use GetRateRequest with `getRate`, as GetRates omits pairs without a rate from the response instead of an error
  */
 export type GetRatesRequest = GetRatesRequestLatest | GetRatesRequestAt | GetRatesRequestByBlock;
 
@@ -168,6 +195,9 @@ export type RateAt = {
   timestamp: Date;
 }
 
+/**
+ * @deprecated use `getRate`, which returns a single Rate
+ */
 export type GetRatesResponse = Rate[];
 
 export type GetRateSeriesResponse = {
@@ -235,6 +265,7 @@ export class ConvertMarket {
   /**
    * Convert TypeScript type to Protobuf message
    * @param request
+   * @deprecated use `rateRequest`
    */
   public ratesRequest(request: GetRatesRequest): market_pb.GetRatesRequest {
     const req: market_pb.GetRatesRequest = this.factory('market_pb.GetRatesRequest');
@@ -254,22 +285,48 @@ export class ConvertMarket {
     if ('timestamp' in request) {
       req.setTimestamp(request.timestamp instanceof Date ? request.timestamp.getTime() : request.timestamp);
     } else if ('block' in request) {
-      const blockRef = request.block;
-      const blockRefProto: common_pb.BlockRef = this.factory('common_pb.BlockRef');
-      blockRefProto.setBlockchain(blockRef.blockchain.valueOf());
-      if ('height' in blockRef) {
-        blockRefProto.setHeight(blockRef.height);
-      } else if ('hash' in blockRef) {
-        blockRefProto.setBlockId(blockRef.hash);
-      }
-      req.setBlock(blockRefProto);
+      req.setBlock(this.blockRef(request.block));
     }
 
     return req;
   }
 
   /**
+   * Convert TypeScript type to Protobuf message
+   * @param request
+   */
+  public rateRequest(request: GetRateRequest): market_pb.GetRateRequest {
+    const req: market_pb.GetRateRequest = this.factory('market_pb.GetRateRequest');
+
+    // the types guarantee it, but a JavaScript caller may pass anything
+    if (request == null || request.pair == null) {
+      throw new Error('No pair in rate request');
+    }
+    req.setPair(this.pair(request.pair));
+
+    if ('timestamp' in request) {
+      req.setTimestamp(request.timestamp instanceof Date ? request.timestamp.getTime() : request.timestamp);
+    } else if ('block' in request) {
+      req.setBlock(this.blockRef(request.block));
+    }
+
+    return req;
+  }
+
+  private blockRef(blockRef: BlockRefAtHeight | BlockRefAtHash): common_pb.BlockRef {
+    const blockRefProto: common_pb.BlockRef = this.factory('common_pb.BlockRef');
+    blockRefProto.setBlockchain(blockRef.blockchain.valueOf());
+    if ('height' in blockRef) {
+      blockRefProto.setHeight(blockRef.height);
+    } else if ('hash' in blockRef) {
+      blockRefProto.setBlockId(blockRef.hash);
+    }
+    return blockRefProto;
+  }
+
+  /**
    * Convert Protobuf message to TypeScript type
+   * @deprecated use `rate` with the response of GetRate
    */
   public ratesResponse(): DataMapper<market_pb.GetRatesResponse, GetRatesResponse> {
     const mapRate = this.rate();

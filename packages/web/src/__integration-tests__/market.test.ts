@@ -11,6 +11,30 @@ describe("MarketClient", () => {
         api = EmeraldApi.devApi();
     });
 
+    test('Get single ETH rate', async () => {
+        const client = api.market;
+
+        let act = await client.getRate({pair: {base: "ETH", target: "USD"}});
+        expect(act.base).toBe("ETH");
+        expect(act.target).toBe("USD");
+        expect(parseFloat(act.rate)).toBeGreaterThan(50);
+    });
+
+    test('Get single ETH rate at block 24319623', async () => {
+        const client = api.market;
+
+        let act = await client.getRate({
+            block: {
+                blockchain: Blockchain.ETHEREUM,
+                height: 24319623,
+            },
+            pair: {base: "ETH", target: "USD"},
+        });
+        expect(act.base).toBe("ETH");
+        expect(act.target).toBe("USD");
+        expect(parseFloat(act.rate)).toBeGreaterThan(2850.0);
+    });
+
     test('Get ETH rate', async () => {
         const client = api.market;
 
