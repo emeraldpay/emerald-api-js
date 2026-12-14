@@ -2,6 +2,7 @@ import * as common_pb from "../generated/common_pb";
 import * as market_pb from "../generated/market_pb";
 import {MessageFactory} from "../typesConvert";
 import {ConvertMarket} from "../typesMarket";
+import {Blockchain} from "../typesCommon";
 
 describe("pairResponse", () => {
 
@@ -86,6 +87,72 @@ describe("ratesRequest", () => {
     test("fails without pairs", () => {
         // possible only when called from JavaScript, or with a type cast
         expect(() => converter.ratesRequest({} as never)).toThrow("No pairs in rates request");
+    });
+});
+
+describe("rateRequest", () => {
+
+    const factory: MessageFactory = (id: string) => {
+        switch (id) {
+            case 'market_pb.GetRateRequest':
+                return new market_pb.GetRateRequest();
+            case 'market_pb.Pair':
+                return new market_pb.Pair();
+            case 'common_pb.BlockRef':
+                return new common_pb.BlockRef();
+            case 'common_pb.Erc20Asset':
+                return new common_pb.Erc20Asset();
+            default:
+                throw Error(`Unsupported type ${id}`);
+        }
+    }
+    const converter = new ConvertMarket(factory)
+
+    test("latest", () => {
+        const act = converter.rateRequest({pair: {base: "ETH", target: "USD"}});
+
+        expect(act.getPair()?.getBase()).toBe("ETH");
+        expect(act.getPair()?.getTarget()).toBe("USD");
+        expect(act.getAtRefTypeCase()).toBe(market_pb.GetRateRequest.AtRefTypeCase.AT_REF_TYPE_NOT_SET);
+    });
+
+    test("at timestamp as date", () => {
+        const act = converter.rateRequest({pair: {base: "ETH", target: "USD"}, timestamp: new Date(1700000000000)});
+
+        expect(act.getTimestamp()).toBe(1700000000000);
+    });
+
+    test("at timestamp as number", () => {
+        const act = converter.rateRequest({pair: {base: "ETH", target: "USD"}, timestamp: 1700000000000});
+
+        expect(act.getTimestamp()).toBe(1700000000000);
+    });
+
+    test("at block height", () => {
+        const act = converter.rateRequest({
+            pair: {base: "ETH", target: "USD"},
+            block: {blockchain: Blockchain.ETHEREUM, height: 18000000},
+        });
+
+        expect(act.getBlock()?.getBlockchain()).toBe(common_pb.ChainRef.CHAIN_ETHEREUM);
+        expect(act.getBlock()?.getHeight()).toBe(18000000);
+    });
+
+    test("erc20 base", () => {
+        const act = converter.rateRequest({
+            pair: {
+                base: {blockchain: Blockchain.ETHEREUM, contractAddress: "0xdac17f958d2ee523a2206206994597c13d831ec7"},
+                target: "USD",
+            },
+        });
+
+        expect(act.getPair()?.getErc20Base()?.getContractAddress()).toBe("0xdac17f958d2ee523a2206206994597c13d831ec7");
+        expect(act.getPair()?.getTarget()).toBe("USD");
+    });
+
+    test("fails without pair", () => {
+        // possible only when called from JavaScript, or with a type cast
+        expect(() => converter.rateRequest({} as never)).toThrow("No pair in rate request");
     });
 });
 

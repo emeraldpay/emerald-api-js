@@ -89,6 +89,7 @@ export {
   BaseCurrency,
   AnyCurrency,
   ConvertMarket,
+  GetRateRequest,
   GetRatesRequest, GetRatesResponse,
   GetRateSeriesRequest, GetRateSeriesResponse,
   Pair,
