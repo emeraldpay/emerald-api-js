@@ -467,6 +467,248 @@ export interface AccountHistoryDay {
   balance: Money;
 }
 
+/**
+ * The file format of a statement.
+ */
+export enum StatementFormat {
+  /**
+   * NOTE: not implemented on the server yet, it answers `UNIMPLEMENTED` for now.
+   */
+  PDF = 1,
+  /**
+   * RFC 4180 with a header row. The amounts are not rounded, and there are no totals.
+   */
+  CSV = 2,
+}
+
+/**
+ * How the costs of a period are split in a usage statement.
+ */
+export enum StatementDetail {
+  /**
+   * One row per period, a period with no usage included.
+   */
+  UNSPECIFIED = 0,
+  /**
+   * One row per period and API service, ex. `emerald.Blockchain`.
+   */
+  SERVICE = 1,
+  /**
+   * One row per period and method, ex. `/emerald.Blockchain/NativeCall`.
+   */
+  METHOD = 2,
+  /**
+   * One row per period, method and measurement, with the priced quantity, which is the level a price is set at.
+   */
+  METRIC = 3,
+}
+
+/**
+ * The granularity accepted for a usage statement, in UTC. Anything else is rejected by the server with `INVALID_ARGUMENT`.
+ */
+export type StatementGranularity = Granularity.DAY | Granularity.WEEK | Granularity.MONTH;
+
+/**
+ * A statement of what the project was charged for its usage: only the settled hours, at the rate each was settled at,
+ * including the amendments. The period of the statement ends where the settled hours end.
+ */
+export interface StatementUsage {
+  type: 'usage';
+  /**
+   * Size of each row's period. A row is labelled by the first day of its calendar period as `yyyy-MM-dd`: a Monday for
+   * a `WEEK` (ISO weeks), the 1st for a `MONTH`. The first and the last rows may cover only a part of their period.
+   */
+  granularity: StatementGranularity;
+  /**
+   * How to split the costs of each period. Not set means one row per period.
+   */
+  detail?: StatementDetail;
+}
+
+/**
+ * A statement of the payments, bonuses and other adjustments of the project, by the day the money moved.
+ * The period of the statement ends at the last whole hour that ended at least 5 minutes ago, when an entry is final.
+ */
+export interface StatementPayments {
+  type: 'payments';
+}
+
+export type StatementType = StatementUsage | StatementPayments;
+
+/**
+ * A statement over a period of at most 3 years. Any period can be requested, and the statement ends where what is known ends.
+ */
+export interface StatementRequest {
+  /**
+   * Beginning of the period, inclusive. Rounded down to the hour by the server.
+   */
+  timestampFrom: Date;
+  /**
+   * End of the period, exclusive. Rounded up to the hour by the server. Not set means now.
+   */
+  timestampTo?: Date;
+  format: StatementFormat;
+  /**
+   * What the statement is about: the usage, or the payments.
+   */
+  kind: StatementType;
+}
+
+/**
+ * Request to make a document.
+ *
+ * The period is first cut at what is known, and the `meta.periodTo` of the returned document says where it ends.
+ * Two requests for the same thing, with the same period after the cut, give the same document while it's pending or ready.
+ * A request made later, when more is known, covers more and makes a new document.
+ */
+export interface RequestDocumentRequest {
+  orgId: UUID;
+  projectId: UUID;
+  statement: StatementRequest;
+}
+
+/**
+ * Request for the documents issued for a project, newest first, paged by a cursor.
+ */
+export interface ListDocumentsRequest {
+  orgId: UUID;
+  projectId: UUID;
+  /**
+   * Only the documents issued at or after it.
+   */
+  timestampFrom?: Date;
+  /**
+   * Only the documents issued before it. Not set means now.
+   */
+  timestampTo?: Date;
+  /**
+   * The `documentId` of the last document already received, to get the next page. Not set starts from the newest.
+   */
+  cursor?: UUID;
+  /**
+   * The most documents to return. The server's default is 50, and it allows at most 100.
+   */
+  limit?: number;
+}
+
+export interface GetDocumentRequest {
+  orgId: UUID;
+  documentId: UUID;
+}
+
+export interface DownloadDocumentRequest {
+  orgId: UUID;
+  documentId: UUID;
+}
+
+export enum DocumentStatus {
+  UNSPECIFIED = 0,
+  /**
+   * Being made, and the file is not there yet.
+   */
+  PENDING = 1,
+  /**
+   * The file can be downloaded.
+   */
+  READY = 2,
+  /**
+   * Could not be made. Request it again.
+   */
+  FAILED = 3,
+}
+
+/**
+ * The figures of a document that can be shown without opening it. Each is set only when the document has it:
+ * an invoice has a period and a total, a statement has a period and no total, a receipt has a moment and a payment,
+ * and a receipt of a failed charge has no total at all.
+ */
+export interface DocumentMeta {
+  /**
+   * The amount on the document, in the project's currency.
+   */
+  total?: Money;
+  /**
+   * Beginning of the period the document covers, inclusive.
+   */
+  periodFrom?: Date;
+  /**
+   * End of the period the document covers, exclusive.
+   */
+  periodTo?: Date;
+  /**
+   * The moment the document is about, when it's about one.
+   */
+  at?: Date;
+  /**
+   * The payment the document is about.
+   */
+  paymentId?: string;
+}
+
+/**
+ * The fields every document has, whether its file is made or not.
+ */
+interface DocumentBase {
+  documentId: UUID;
+  /**
+   * Ex. the public id printed on an invoice, like `INV-2026-000123`, or the kind of the report.
+   */
+  title?: string;
+  orgId: UUID;
+  /**
+   * The project the document is for. Two projects of one organization get separate documents.
+   */
+  projectId: UUID;
+  /**
+   * When the document was requested. It doesn't change when the document is made, so a list ordered by it stays in order.
+   */
+  issuedAt: Date;
+  meta: DocumentMeta;
+}
+
+/**
+ * A document whose file is made and can be downloaded with `downloadDocument`.
+ */
+export interface DocumentReady extends DocumentBase {
+  status: DocumentStatus.READY;
+  /**
+   * MIME type of the file, ex. `application/pdf`.
+   */
+  contentType: string;
+  /**
+   * Size of the file in bytes.
+   */
+  size: number;
+}
+
+/**
+ * A document that has no file to download: it's still being made (`PENDING`), or it could not be made (`FAILED`).
+ */
+export interface DocumentNotReady extends DocumentBase {
+  status: Exclude<DocumentStatus, DocumentStatus.READY>;
+}
+
+/**
+ * A document issued to the customer, such as an invoice, a receipt or a statement. It never changes once issued.
+ * Check the `status`, or use `isDocumentReady`, to tell whether it has a file.
+ */
+export type Document = DocumentReady | DocumentNotReady;
+
+/**
+ * Where to download the file of a document from. The link is only for the caller, and it expires.
+ */
+export interface DownloadLink {
+  url: string;
+  /**
+   * When the link stops working.
+   */
+  expiresAt: Date;
+  /**
+   * MIME type of the file, ex. `application/pdf`.
+   */
+  contentType: string;
+}
+
 export function isLogPartStart(part: LogPart): part is LogPartStart {
   return part.type === 'start';
 }
@@ -477,6 +719,10 @@ export function isLogPartMessage(part: LogPart): part is LogPartMessage {
 
 export function isLogPartClose(part: LogPart): part is LogPartClose {
   return part.type === 'close';
+}
+
+export function isDocumentReady(document: Document): document is DocumentReady {
+  return document.status === DocumentStatus.READY;
 }
 
 export class ConvertSierra {
@@ -855,6 +1101,138 @@ export class ConvertSierra {
       adjusted: this.requiredMoney(response.getAdjusted(), 'adjusted', 'account history day'),
       paid: this.requiredMoney(response.getPaid(), 'paid', 'account history day'),
       balance: this.requiredMoney(response.getBalance(), 'balance', 'account history day'),
+    });
+  }
+
+  public statementRequest(request: StatementRequest): sierra_message_pb.StatementRequest {
+    const result: sierra_message_pb.StatementRequest = this.factory('sierra_message_pb.StatementRequest');
+    result.setTimestampFrom(request.timestampFrom.getTime());
+    if (request.timestampTo) {
+      result.setTimestampTo(request.timestampTo.getTime());
+    }
+    result.setFormat(request.format.valueOf());
+    const statement = request.kind;
+    switch (statement.type) {
+      case 'usage': {
+        const usage: sierra_message_pb.StatementUsage = this.factory('sierra_message_pb.StatementUsage');
+        usage.setGranularity(statement.granularity.valueOf());
+        if (statement.detail) {
+          usage.setDetail(statement.detail.valueOf());
+        }
+        result.setRequestUsage(usage);
+        break;
+      }
+      case 'payments':
+        // the message is empty, but it still has to be set to select the type of the statement
+        result.setRequestPayments(this.factory('sierra_message_pb.StatementPayment'));
+        break;
+      default:
+        // unreachable with a valid type, but protects JS users from sending a statement of no type
+        throw new Error(`Unsupported statement type: ${(statement as { type: unknown }).type}`);
+    }
+    return result;
+  }
+
+  public requestDocumentRequest(request: RequestDocumentRequest): sierra_message_pb.RequestDocumentRequest {
+    const result: sierra_message_pb.RequestDocumentRequest = this.factory('sierra_message_pb.RequestDocumentRequest');
+    result.setOrgId(request.orgId);
+    result.setProjectId(request.projectId);
+    result.setStatement(this.statementRequest(request.statement));
+    return result;
+  }
+
+  public listDocumentsRequest(request: ListDocumentsRequest): sierra_message_pb.ListDocumentsRequest {
+    const result: sierra_message_pb.ListDocumentsRequest = this.factory('sierra_message_pb.ListDocumentsRequest');
+    result.setOrgId(request.orgId);
+    result.setProjectId(request.projectId);
+    if (request.timestampFrom) {
+      result.setTimestampFrom(request.timestampFrom.getTime());
+    }
+    if (request.timestampTo) {
+      result.setTimestampTo(request.timestampTo.getTime());
+    }
+    if (request.cursor) {
+      result.setCursor(request.cursor);
+    }
+    if (request.limit) {
+      result.setLimit(request.limit);
+    }
+    return result;
+  }
+
+  public getDocumentRequest(request: GetDocumentRequest): sierra_message_pb.GetDocumentRequest {
+    const result: sierra_message_pb.GetDocumentRequest = this.factory('sierra_message_pb.GetDocumentRequest');
+    result.setOrgId(request.orgId);
+    result.setDocumentId(request.documentId);
+    return result;
+  }
+
+  public downloadDocumentRequest(request: DownloadDocumentRequest): sierra_message_pb.DownloadDocumentRequest {
+    const result: sierra_message_pb.DownloadDocumentRequest = this.factory('sierra_message_pb.DownloadDocumentRequest');
+    result.setOrgId(request.orgId);
+    result.setDocumentId(request.documentId);
+    return result;
+  }
+
+  public documentMeta(): DataMapper<sierra_message_pb.DocumentMeta, DocumentMeta> {
+    return (response) => {
+      // all the fields are `optional`, so a zero is a valid value, and only an absent one means it's not set
+      const result: DocumentMeta = {};
+      const total = response.getTotal();
+      if (response.hasTotal() && total) {
+        result.total = this.money()(total);
+      }
+      const periodFrom = response.getPeriodFrom();
+      if (response.hasPeriodFrom() && periodFrom !== undefined) {
+        result.periodFrom = new Date(periodFrom);
+      }
+      const periodTo = response.getPeriodTo();
+      if (response.hasPeriodTo() && periodTo !== undefined) {
+        result.periodTo = new Date(periodTo);
+      }
+      const at = response.getAt();
+      if (response.hasAt() && at !== undefined) {
+        result.at = new Date(at);
+      }
+      const paymentId = response.getPaymentId();
+      if (response.hasPaymentId() && paymentId !== undefined) {
+        result.paymentId = paymentId;
+      }
+      return result;
+    };
+  }
+
+  public document(): DataMapper<sierra_message_pb.Document, Document> {
+    return (response) => {
+      const meta = response.getMeta();
+      const base: DocumentBase = {
+        documentId: response.getDocumentId(),
+        orgId: response.getOrgId(),
+        projectId: response.getProjectId(),
+        issuedAt: new Date(response.getIssuedAt()),
+        meta: meta ? this.documentMeta()(meta) : {},
+      };
+      setIfNotEmpty(base, 'title', response.getTitle());
+      const status: DocumentStatus = response.getStatus().valueOf();
+      if (status === DocumentStatus.READY) {
+        return {
+          ...base,
+          status,
+          contentType: response.getContentType(),
+          size: response.getSize(),
+        };
+      }
+      // the file is described only once it's made. Before that the server leaves the fields empty, so they're
+      // not copied, as a zero size would be misleading
+      return {...base, status};
+    };
+  }
+
+  public downloadLink(): DataMapper<sierra_message_pb.DownloadLink, DownloadLink> {
+    return (response) => ({
+      url: response.getUrl(),
+      expiresAt: new Date(response.getExpiresAt()),
+      contentType: response.getContentType(),
     });
   }
 

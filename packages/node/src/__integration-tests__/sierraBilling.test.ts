@@ -7,6 +7,7 @@ describe("SierraBillingClient", () => {
   const orgId = "cafe0000-0000-4000-a000-000000000000";
   // the dev token is not an admin of the org, so the project doesn't have to exist
   const projectId = "cafe0000-0000-4000-a000-000000000001";
+  const documentId = "cafe0000-0000-4000-a000-000000000002";
 
   let api: EmeraldApi;
 
@@ -56,6 +57,32 @@ describe("SierraBillingClient", () => {
       timestampFrom: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
     });
     await expect(publishListToPromise(call)).rejects.toMatchObject({code: 7}); // 7: PERMISSION_DENIED
+  });
+
+  test('requestDocument permission denied for the user', async () => {
+    const call = api.sierraBilling().requestDocument({
+      orgId,
+      projectId,
+      statement: {
+        timestampFrom: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+        format: sierra.StatementFormat.CSV,
+        kind: {type: "payments"},
+      },
+    });
+    await expect(call).rejects.toMatchObject({code: 7}); // 7: PERMISSION_DENIED
+  });
+
+  test('listDocuments permission denied for the user', async () => {
+    const call = api.sierraBilling().listDocuments({orgId, projectId});
+    await expect(publishListToPromise(call)).rejects.toMatchObject({code: 7}); // 7: PERMISSION_DENIED
+  });
+
+  test('getDocument permission denied for the user', async () => {
+    await expect(api.sierraBilling().getDocument({orgId, documentId})).rejects.toMatchObject({code: 7}); // 7: PERMISSION_DENIED
+  });
+
+  test('downloadDocument permission denied for the user', async () => {
+    await expect(api.sierraBilling().downloadDocument({orgId, documentId})).rejects.toMatchObject({code: 7}); // 7: PERMISSION_DENIED
   });
 });
 
@@ -174,5 +201,32 @@ describeAsAdmin("SierraBillingClient as an admin", () => {
       });
       expect(day.paid.amount).toBeGreaterThanOrEqual(0);
     });
+  });
+
+  test('requestDocument, then getDocument and listDocuments', async () => {
+    // a fixed period in the past, so each run asks for the same document and the server gives the existing one
+    // instead of making a new one every time
+    const requested = await api.sierraBilling().requestDocument({
+      orgId,
+      projectId,
+      statement: {
+        timestampFrom: new Date("2026-11-01T00:00:00Z"),
+        timestampTo: new Date("2026-12-01T00:00:00Z"),
+        format: sierra.StatementFormat.CSV,
+        kind: {type: "payments"},
+      },
+    });
+    console.log("requested document", JSON.stringify(requested));
+
+    expect(requested.orgId).toBe(orgId);
+    expect(requested.projectId).toBe(projectId);
+    expect([sierra.DocumentStatus.PENDING, sierra.DocumentStatus.READY]).toContain(requested.status);
+    expect(requested.issuedAt.getTime()).not.toBeNaN();
+
+    const loaded = await api.sierraBilling().getDocument({orgId, documentId: requested.documentId});
+    expect(loaded.documentId).toBe(requested.documentId);
+
+    const listed = await publishListToPromise(api.sierraBilling().listDocuments({orgId, projectId, limit: 100}));
+    expect(listed.map((it) => it.documentId)).toContain(requested.documentId);
   });
 });

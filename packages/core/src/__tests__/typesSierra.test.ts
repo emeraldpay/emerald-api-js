@@ -2,7 +2,7 @@ import * as sierra_message_pb from "../generated/sierra.message_pb";
 import * as common_pb from "../generated/common_pb";
 import {Blockchain} from "../typesCommon";
 import {MessageFactory} from "../typesConvert";
-import {ConvertSierra, CostBreakdown, GetCostsRequest, Granularity, LogStatus, isLogPartClose, isLogPartMessage, isLogPartStart} from "../typesSierra";
+import {ConvertSierra, CostBreakdown, Document, DocumentNotReady, DocumentStatus, GetCostsRequest, Granularity, LogStatus, StatementDetail, StatementFormat, StatementRequest, isDocumentReady, isLogPartClose, isLogPartMessage, isLogPartStart} from "../typesSierra";
 
 describe("groupRequestCount", () => {
 
@@ -660,5 +660,373 @@ describe("accountHistory", () => {
         }
 
         expect(() => converter.accountHistoryDay()(response)).toThrow(`No ${field} in account history day`);
+    });
+});
+
+describe("requestDocumentRequest", () => {
+
+    const factory: MessageFactory = (id: string) => {
+        switch (id) {
+            case "sierra_message_pb.RequestDocumentRequest": return new sierra_message_pb.RequestDocumentRequest();
+            case "sierra_message_pb.StatementRequest": return new sierra_message_pb.StatementRequest();
+            case "sierra_message_pb.StatementUsage": return new sierra_message_pb.StatementUsage();
+            case "sierra_message_pb.StatementPayment": return new sierra_message_pb.StatementPayment();
+        }
+        throw Error(`Unsupported type ${id}`)
+    }
+    const converter = new ConvertSierra(factory)
+
+    const orgId = "cafe0000-0000-4000-a000-000000000000";
+    const projectId = "f3c2b1a0-7e6d-4c5b-8a9f-0e1d2c3b4a59";
+
+    test("usage statement with required fields only", () => {
+        const result = converter.requestDocumentRequest({
+            orgId,
+            projectId,
+            statement: {
+                timestampFrom: new Date(1700000000000),
+                format: StatementFormat.CSV,
+                kind: {type: "usage", granularity: Granularity.DAY},
+            },
+        });
+
+        expect(result.getOrgId()).toBe(orgId);
+        expect(result.getProjectId()).toBe(projectId);
+        const statement = result.getStatement()!;
+        expect(statement.getTimestampFrom()).toBe(1700000000000);
+        expect(statement.getTimestampTo()).toBe(0);
+        expect(statement.getFormat()).toBe(sierra_message_pb.StatementFormat.STATEMENT_FORMAT_CSV);
+        expect(statement.getStatementTypeCase()).toBe(sierra_message_pb.StatementRequest.StatementTypeCase.REQUEST_USAGE);
+        expect(statement.getRequestUsage()!.getGranularity()).toBe(sierra_message_pb.Granularity.GRANULARITY_DAY);
+        expect(statement.getRequestUsage()!.getDetail()).toBe(sierra_message_pb.StatementDetail.STATEMENT_DETAIL_UNSPECIFIED);
+    });
+
+    test("usage statement with all fields", () => {
+        const result = converter.requestDocumentRequest({
+            orgId,
+            projectId,
+            statement: {
+                timestampFrom: new Date(1700000000000),
+                timestampTo: new Date(1702592000000),
+                format: StatementFormat.PDF,
+                kind: {type: "usage", granularity: Granularity.WEEK, detail: StatementDetail.METRIC},
+            },
+        });
+
+        const statement = result.getStatement()!;
+        expect(statement.getTimestampTo()).toBe(1702592000000);
+        expect(statement.getFormat()).toBe(sierra_message_pb.StatementFormat.STATEMENT_FORMAT_PDF);
+        expect(statement.getRequestUsage()!.getGranularity()).toBe(sierra_message_pb.Granularity.GRANULARITY_WEEK);
+        expect(statement.getRequestUsage()!.getDetail()).toBe(sierra_message_pb.StatementDetail.STATEMENT_DETAIL_METRIC);
+    });
+
+    test("payments statement selects the type even though its message is empty", () => {
+        const result = converter.requestDocumentRequest({
+            orgId,
+            projectId,
+            statement: {
+                timestampFrom: new Date(1700000000000),
+                format: StatementFormat.CSV,
+                kind: {type: "payments"},
+            },
+        });
+
+        const statement = result.getStatement()!;
+        expect(statement.getStatementTypeCase()).toBe(sierra_message_pb.StatementRequest.StatementTypeCase.REQUEST_PAYMENTS);
+        expect(statement.hasRequestPayments()).toBe(true);
+        expect(statement.hasRequestUsage()).toBe(false);
+    });
+
+    test("fails for an unknown statement type", () => {
+        const request = {
+            timestampFrom: new Date(1700000000000),
+            format: StatementFormat.CSV,
+            kind: {type: "invoice"},
+        } as unknown as StatementRequest;
+
+        expect(() => converter.requestDocumentRequest({orgId, projectId, statement: request}))
+            .toThrow("Unsupported statement type: invoice");
+    });
+
+    test("granularity other than a day, week or month is not allowed by the type", () => {
+        const request: StatementRequest = {
+            timestampFrom: new Date(1700000000000),
+            format: StatementFormat.CSV,
+            // @ts-expect-error only DAY, WEEK and MONTH are accepted for a statement
+            kind: {type: "usage", granularity: Granularity.HOUR},
+        };
+        expect(request.kind.type).toBe("usage");
+    });
+
+    test("format matches the protobuf", () => {
+        expect(StatementFormat.PDF.valueOf()).toBe(sierra_message_pb.StatementFormat.STATEMENT_FORMAT_PDF);
+        expect(StatementFormat.CSV.valueOf()).toBe(sierra_message_pb.StatementFormat.STATEMENT_FORMAT_CSV);
+    });
+
+    test("detail matches the protobuf", () => {
+        expect(StatementDetail.UNSPECIFIED.valueOf()).toBe(sierra_message_pb.StatementDetail.STATEMENT_DETAIL_UNSPECIFIED);
+        expect(StatementDetail.SERVICE.valueOf()).toBe(sierra_message_pb.StatementDetail.STATEMENT_DETAIL_SERVICE);
+        expect(StatementDetail.METHOD.valueOf()).toBe(sierra_message_pb.StatementDetail.STATEMENT_DETAIL_METHOD);
+        expect(StatementDetail.METRIC.valueOf()).toBe(sierra_message_pb.StatementDetail.STATEMENT_DETAIL_METRIC);
+    });
+});
+
+describe("listDocumentsRequest", () => {
+
+    const factory: MessageFactory = (id: string) => {
+        if (id === "sierra_message_pb.ListDocumentsRequest") {
+            return new sierra_message_pb.ListDocumentsRequest();
+        }
+        throw Error(`Unsupported type ${id}`)
+    }
+    const converter = new ConvertSierra(factory)
+
+    const orgId = "cafe0000-0000-4000-a000-000000000000";
+    const projectId = "f3c2b1a0-7e6d-4c5b-8a9f-0e1d2c3b4a59";
+
+    test("required fields only", () => {
+        const result = converter.listDocumentsRequest({orgId, projectId});
+
+        expect(result.getOrgId()).toBe(orgId);
+        expect(result.getProjectId()).toBe(projectId);
+        expect(result.getTimestampFrom()).toBe(0);
+        expect(result.getTimestampTo()).toBe(0);
+        expect(result.getCursor()).toBe("");
+        expect(result.getLimit()).toBe(0);
+    });
+
+    test("all fields", () => {
+        const result = converter.listDocumentsRequest({
+            orgId,
+            projectId,
+            timestampFrom: new Date(1700000000000),
+            timestampTo: new Date(1702592000000),
+            cursor: "0d0c0000-0000-4000-a000-000000000001",
+            limit: 20,
+        });
+
+        expect(result.getTimestampFrom()).toBe(1700000000000);
+        expect(result.getTimestampTo()).toBe(1702592000000);
+        expect(result.getCursor()).toBe("0d0c0000-0000-4000-a000-000000000001");
+        expect(result.getLimit()).toBe(20);
+    });
+});
+
+describe("getDocumentRequest and downloadDocumentRequest", () => {
+
+    const factory: MessageFactory = (id: string) => {
+        switch (id) {
+            case "sierra_message_pb.GetDocumentRequest": return new sierra_message_pb.GetDocumentRequest();
+            case "sierra_message_pb.DownloadDocumentRequest": return new sierra_message_pb.DownloadDocumentRequest();
+        }
+        throw Error(`Unsupported type ${id}`)
+    }
+    const converter = new ConvertSierra(factory)
+
+    const orgId = "cafe0000-0000-4000-a000-000000000000";
+    const documentId = "0d0c0000-0000-4000-a000-000000000001";
+
+    test("get", () => {
+        const result = converter.getDocumentRequest({orgId, documentId});
+
+        expect(result.getOrgId()).toBe(orgId);
+        expect(result.getDocumentId()).toBe(documentId);
+    });
+
+    test("download", () => {
+        const result = converter.downloadDocumentRequest({orgId, documentId});
+
+        expect(result.getOrgId()).toBe(orgId);
+        expect(result.getDocumentId()).toBe(documentId);
+    });
+});
+
+describe("document", () => {
+
+    const factory: MessageFactory = (id: string) => {
+        throw Error(`Unsupported type ${id}`)
+    }
+    const converter = new ConvertSierra(factory)
+
+    const orgId = "cafe0000-0000-4000-a000-000000000000";
+    const projectId = "f3c2b1a0-7e6d-4c5b-8a9f-0e1d2c3b4a59";
+    const documentId = "0d0c0000-0000-4000-a000-000000000001";
+
+    function base(): sierra_message_pb.Document {
+        return new sierra_message_pb.Document()
+            .setDocumentId(documentId)
+            .setOrgId(orgId)
+            .setProjectId(projectId)
+            .setIssuedAt(1700000000000);
+    }
+
+    test("pending without meta", () => {
+        const response = base()
+            .setStatus(sierra_message_pb.DocumentStatus.DOCUMENT_STATUS_PENDING);
+
+        expect(converter.document()(response)).toEqual({
+            documentId,
+            orgId,
+            projectId,
+            issuedAt: new Date(1700000000000),
+            status: DocumentStatus.PENDING,
+            meta: {},
+        });
+    });
+
+    test("ready statement", () => {
+        const response = base()
+            .setTitle("Usage Statement")
+            .setStatus(sierra_message_pb.DocumentStatus.DOCUMENT_STATUS_READY)
+            .setContentType("text/csv")
+            .setSize(2048)
+            .setMeta(new sierra_message_pb.DocumentMeta()
+                .setPeriodFrom(1700000000000)
+                .setPeriodTo(1702592000000));
+
+        expect(converter.document()(response)).toEqual({
+            documentId,
+            title: "Usage Statement",
+            orgId,
+            projectId,
+            issuedAt: new Date(1700000000000),
+            status: DocumentStatus.READY,
+            contentType: "text/csv",
+            size: 2048,
+            meta: {
+                periodFrom: new Date(1700000000000),
+                periodTo: new Date(1702592000000),
+            },
+        });
+    });
+
+    test("file fields are ignored until it's ready", () => {
+        const response = base()
+            .setStatus(sierra_message_pb.DocumentStatus.DOCUMENT_STATUS_FAILED)
+            .setContentType("text/csv")
+            .setSize(0);
+
+        const result = converter.document()(response);
+        expect(result.status).toBe(DocumentStatus.FAILED);
+        expect(result).not.toHaveProperty("contentType");
+        expect(result).not.toHaveProperty("size");
+    });
+
+    test("receipt with a total and a payment", () => {
+        const response = base()
+            .setTitle("RCPT-2026-000042")
+            .setStatus(sierra_message_pb.DocumentStatus.DOCUMENT_STATUS_READY)
+            .setContentType("application/pdf")
+            .setSize(10240)
+            .setMeta(new sierra_message_pb.DocumentMeta()
+                .setTotal(new sierra_message_pb.Money().setAmount(50).setCurrency("USD"))
+                .setAt(1700000123000)
+                .setPaymentId("pay_123"));
+
+        expect(converter.document()(response).meta).toEqual({
+            total: {amount: 50, currency: "USD"},
+            at: new Date(1700000123000),
+            paymentId: "pay_123",
+        });
+    });
+
+    test("zero values in meta are kept because they are explicitly set", () => {
+        const response = base()
+            .setStatus(sierra_message_pb.DocumentStatus.DOCUMENT_STATUS_READY)
+            .setMeta(new sierra_message_pb.DocumentMeta()
+                .setTotal(new sierra_message_pb.Money().setAmount(0).setCurrency("USD"))
+                .setPeriodFrom(0)
+                .setPeriodTo(0)
+                .setAt(0)
+                .setPaymentId(""));
+
+        expect(converter.document()(response).meta).toEqual({
+            total: {amount: 0, currency: "USD"},
+            periodFrom: new Date(0),
+            periodTo: new Date(0),
+            at: new Date(0),
+            paymentId: "",
+        });
+    });
+
+    test("ready keeps an empty content type and a zero size as the server sent them", () => {
+        const response = base()
+            .setStatus(sierra_message_pb.DocumentStatus.DOCUMENT_STATUS_READY);
+
+        expect(converter.document()(response)).toEqual({
+            documentId,
+            orgId,
+            projectId,
+            issuedAt: new Date(1700000000000),
+            status: DocumentStatus.READY,
+            contentType: "",
+            size: 0,
+            meta: {},
+        });
+    });
+
+    test.each([
+        [sierra_message_pb.DocumentStatus.DOCUMENT_STATUS_UNSPECIFIED, false],
+        [sierra_message_pb.DocumentStatus.DOCUMENT_STATUS_PENDING, false],
+        [sierra_message_pb.DocumentStatus.DOCUMENT_STATUS_READY, true],
+        [sierra_message_pb.DocumentStatus.DOCUMENT_STATUS_FAILED, false],
+    ])("isDocumentReady for status %s is %s", (status, ready) => {
+        const document = converter.document()(base().setStatus(status).setContentType("text/csv").setSize(10));
+
+        expect(isDocumentReady(document)).toBe(ready);
+    });
+
+    test("file fields are available only on a ready document by the type", () => {
+        const document: Document = converter.document()(base()
+            .setStatus(sierra_message_pb.DocumentStatus.DOCUMENT_STATUS_READY)
+            .setContentType("text/csv")
+            .setSize(10));
+
+        if (isDocumentReady(document)) {
+            expect(document.contentType).toBe("text/csv");
+            expect(document.size).toBe(10);
+        } else {
+            // @ts-expect-error a document that is not ready has no file
+            expect(document.size).toBeUndefined();
+        }
+
+        const notReady: DocumentNotReady = {
+            documentId,
+            orgId,
+            projectId,
+            issuedAt: new Date(1700000000000),
+            meta: {},
+            // @ts-expect-error a document with a file is a DocumentReady
+            status: DocumentStatus.READY,
+        };
+        expect(notReady.status).toBe(DocumentStatus.READY);
+    });
+
+    test("status matches the protobuf", () => {
+        expect(DocumentStatus.UNSPECIFIED.valueOf()).toBe(sierra_message_pb.DocumentStatus.DOCUMENT_STATUS_UNSPECIFIED);
+        expect(DocumentStatus.PENDING.valueOf()).toBe(sierra_message_pb.DocumentStatus.DOCUMENT_STATUS_PENDING);
+        expect(DocumentStatus.READY.valueOf()).toBe(sierra_message_pb.DocumentStatus.DOCUMENT_STATUS_READY);
+        expect(DocumentStatus.FAILED.valueOf()).toBe(sierra_message_pb.DocumentStatus.DOCUMENT_STATUS_FAILED);
+    });
+});
+
+describe("downloadLink", () => {
+
+    const factory: MessageFactory = (id: string) => {
+        throw Error(`Unsupported type ${id}`)
+    }
+    const converter = new ConvertSierra(factory)
+
+    test("all fields", () => {
+        const response = new sierra_message_pb.DownloadLink()
+            .setUrl("https://example.com/doc.csv?sig=abc")
+            .setExpiresAt(1700000600000)
+            .setContentType("text/csv");
+
+        expect(converter.downloadLink()(response)).toEqual({
+            url: "https://example.com/doc.csv?sig=abc",
+            expiresAt: new Date(1700000600000),
+            contentType: "text/csv",
+        });
     });
 });

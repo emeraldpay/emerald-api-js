@@ -110,6 +110,20 @@ export const classFactory: MessageFactory = (id: string) => {
       return new sierra_message_pb.GetBalanceRequest();
     case 'sierra_message_pb.GetAccountHistoryRequest':
       return new sierra_message_pb.GetAccountHistoryRequest();
+    case 'sierra_message_pb.RequestDocumentRequest':
+      return new sierra_message_pb.RequestDocumentRequest();
+    case 'sierra_message_pb.StatementRequest':
+      return new sierra_message_pb.StatementRequest();
+    case 'sierra_message_pb.StatementUsage':
+      return new sierra_message_pb.StatementUsage();
+    case 'sierra_message_pb.StatementPayment':
+      return new sierra_message_pb.StatementPayment();
+    case 'sierra_message_pb.ListDocumentsRequest':
+      return new sierra_message_pb.ListDocumentsRequest();
+    case 'sierra_message_pb.GetDocumentRequest':
+      return new sierra_message_pb.GetDocumentRequest();
+    case 'sierra_message_pb.DownloadDocumentRequest':
+      return new sierra_message_pb.DownloadDocumentRequest();
 
     default:
       throw Error(`Unsupported type: ${id}`);
