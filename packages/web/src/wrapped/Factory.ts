@@ -94,6 +94,10 @@ export const classFactory: MessageFactory = (id: string) => {
       return new sierra_message_pb.CreateProjectRequest();
     case 'sierra_message_pb.ListProjectsRequest':
       return new sierra_message_pb.ListProjectsRequest();
+    case 'sierra_message_pb.GetProjectRequest':
+      return new sierra_message_pb.GetProjectRequest();
+    case 'sierra_message_pb.UpdateProjectRequest':
+      return new sierra_message_pb.UpdateProjectRequest();
     case 'sierra_message_pb.GetOrgRequest':
       return new sierra_message_pb.GetOrgRequest();
     case 'sierra_message_pb.GetRequestCountRequest':

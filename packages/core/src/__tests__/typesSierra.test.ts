@@ -1,3 +1,4 @@
+import * as field_mask_pb from "google-protobuf/google/protobuf/field_mask_pb";
 import * as sierra_message_pb from "../generated/sierra.message_pb";
 import * as common_pb from "../generated/common_pb";
 import {Blockchain} from "../typesCommon";
@@ -39,6 +40,89 @@ describe("groupRequestCount", () => {
             .setCountsList([count]);
 
         expect(() => converter.groupRequestCount()(response)).toThrow("No group in request count");
+    });
+});
+
+describe("project", () => {
+
+    const factory: MessageFactory = (id: string) => {
+        switch (id) {
+            case "sierra_message_pb.GetProjectRequest":
+                return new sierra_message_pb.GetProjectRequest();
+            case "sierra_message_pb.UpdateProjectRequest":
+                return new sierra_message_pb.UpdateProjectRequest();
+            case "field_mask_pb.FieldMask":
+                return new field_mask_pb.FieldMask();
+            default:
+                throw Error(`Unsupported type ${id}`)
+        }
+    }
+    const converter = new ConvertSierra(factory)
+
+    const ids = {
+        orgId: "cafe0000-0000-4000-a000-000000000000",
+        projectId: "f3c2b1a0-7e6d-4c5b-8a9f-0e1d2c3b4a59",
+    };
+
+    test("get request", () => {
+        const result = converter.getProjectRequest(ids);
+
+        expect(result.getOrgId()).toBe(ids.orgId);
+        expect(result.getProjectId()).toBe(ids.projectId);
+    });
+
+    test("update all fields", () => {
+        const result = converter.updateProjectRequest({...ids, name: "New name", description: "New description"});
+
+        expect(result.getOrgId()).toBe(ids.orgId);
+        expect(result.getProjectId()).toBe(ids.projectId);
+        expect(result.getName()).toBe("New name");
+        expect(result.getDescription()).toBe("New description");
+        expect(result.getUpdateMask()?.getPathsList()).toEqual(["name", "description"]);
+    });
+
+    test("update mask includes only provided fields", () => {
+        expect(converter.updateProjectRequest({...ids, name: "New name"}).getUpdateMask()?.getPathsList())
+            .toEqual(["name"]);
+        expect(converter.updateProjectRequest({...ids, name: undefined, description: "New description"}).getUpdateMask()?.getPathsList())
+            .toEqual(["description"]);
+    });
+
+    test.each([null, ""])("update erases a value with %j", (value) => {
+        const result = converter.updateProjectRequest({...ids, description: value});
+
+        expect(result.getDescription()).toBe("");
+        expect(result.getUpdateMask()?.getPathsList()).toEqual(["description"]);
+    });
+
+    test("update fails when nothing to update", () => {
+        expect(() => converter.updateProjectRequest(ids)).toThrow("Nothing to update");
+    });
+
+    test("update survives serialization", () => {
+        const request = converter.updateProjectRequest({...ids, name: "New name", description: null});
+
+        const result = sierra_message_pb.UpdateProjectRequest.deserializeBinary(request.serializeBinary());
+
+        expect(result.getProjectId()).toBe(ids.projectId);
+        expect(result.getName()).toBe("New name");
+        expect(result.getUpdateMask()?.getPathsList()).toEqual(["name", "description"]);
+    });
+
+    test("response", () => {
+        const response = new sierra_message_pb.Project()
+            .setOrgId(ids.orgId)
+            .setProjectId(ids.projectId)
+            .setName("Test")
+            .setDescription("Test project")
+            .setCreatedAt(1700000000000);
+
+        expect(converter.project()(response)).toEqual({
+            ...ids,
+            name: "Test",
+            description: "Test project",
+            createdAt: new Date(1700000000000),
+        });
     });
 });
 

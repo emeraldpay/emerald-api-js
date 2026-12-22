@@ -32,6 +32,43 @@ export interface ListProjectsRequest {
   orgId: UUID;
 }
 
+/**
+ * Request for a single project.
+ */
+export interface GetProjectRequest {
+  /**
+   * Organization the project belongs to.
+   */
+  orgId: UUID;
+  projectId: UUID;
+}
+
+/**
+ * Request to update an existing project.
+ *
+ * Only the fields that are set (i.e., not `undefined`) are updated, all other fields keep their current values.
+ * To erase a stored value set it to `null` (an empty string erases it as well).
+ * At least one field to update must be provided.
+ */
+export interface UpdateProjectRequest {
+  /**
+   * Organization the project belongs to. It only identifies the project and cannot be changed.
+   */
+  orgId: UUID;
+  /**
+   * The project to update.
+   */
+  projectId: UUID;
+  /**
+   * New name of the project.
+   */
+  name?: string | null;
+  /**
+   * New description of the project.
+   */
+  description?: string | null;
+}
+
 export interface GetOrgRequest {
   orgId: UUID;
 }
@@ -743,6 +780,42 @@ export class ConvertSierra {
   public listProjectsRequest(request: ListProjectsRequest): sierra_message_pb.ListProjectsRequest {
     const result: sierra_message_pb.ListProjectsRequest = this.factory('sierra_message_pb.ListProjectsRequest');
     result.setOrgId(request.orgId);
+    return result;
+  }
+
+  public getProjectRequest(request: GetProjectRequest): sierra_message_pb.GetProjectRequest {
+    const result: sierra_message_pb.GetProjectRequest = this.factory('sierra_message_pb.GetProjectRequest');
+    result.setOrgId(request.orgId);
+    result.setProjectId(request.projectId);
+    return result;
+  }
+
+  /**
+   * @throws Error if there are no fields to update
+   */
+  public updateProjectRequest(request: UpdateProjectRequest): sierra_message_pb.UpdateProjectRequest {
+    const result: sierra_message_pb.UpdateProjectRequest = this.factory('sierra_message_pb.UpdateProjectRequest');
+    result.setOrgId(request.orgId);
+    result.setProjectId(request.projectId);
+
+    // The paths are the field names as defined in the protobuf, not the JS names
+    const paths: string[] = [];
+    if (request.name !== undefined) {
+      paths.push('name');
+      result.setName(request.name ?? '');
+    }
+    if (request.description !== undefined) {
+      paths.push('description');
+      result.setDescription(request.description ?? '');
+    }
+    if (paths.length === 0) {
+      throw new Error('Nothing to update. Specify at least one field to update');
+    }
+
+    const mask = this.factory('field_mask_pb.FieldMask');
+    mask.setPathsList(paths);
+    result.setUpdateMask(mask);
+
     return result;
   }
 
